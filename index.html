@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Maxapps</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:#000;color:#fff;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif}
+body{min-height:100vh;display:flex;flex-direction:column;padding:max(env(safe-area-inset-top),34px) 0 max(env(safe-area-inset-bottom),14px)}
+header{padding:8px 26px 0}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px}
+#data{font-size:14px;color:#a9a2d6;margin-top:3px;height:20px}
+h2{font-size:13px;font-weight:700;color:#8a84b8;letter-spacing:.3px;margin:30px 26px 14px;text-transform:uppercase}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 6px;padding:0 12px}
+.a{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;font-weight:600;text-align:center;color:#eee;background:none;border:0;font-family:inherit;cursor:pointer;min-height:96px}
+.a img{width:68px;height:68px;border-radius:19px;display:block;box-shadow:0 4px 14px rgba(107,94,205,.35)}
+.a:active img{transform:scale(.94)}
+.a span{display:block;height:30px;line-height:15px;overflow:hidden;max-width:84px}
+main{flex:1}
+footer{text-align:center;font-size:11px;color:#6d678f;padding:16px 0 4px}
+#av{position:fixed;left:16px;right:16px;bottom:max(env(safe-area-inset-bottom),18px);background:#241D55;color:#fff;border-radius:16px;padding:14px 16px;font-size:14px;font-weight:600;text-align:center;opacity:0;pointer-events:none}
+#av.on{opacity:1}
+</style></head><body>
+<header><h1>Maxapps</h1><div id="data"></div></header>
+<main id="m"></main>
+<footer>Made by Max · trovareparti@gmail.com</footer>
+<div id="av" role="status"></div>
+<script>
+(function(){
+  var ANDROID=/Android/i.test(navigator.userAgent);
+  var m=document.getElementById('m'),av=document.getElementById('av'),tm;
+  function msg(t){av.textContent=t;av.className='on';clearTimeout(tm);tm=setTimeout(function(){av.className=''},3200)}
+  function data(){var d=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});document.getElementById('data').textContent=d.charAt(0).toUpperCase()+d.slice(1)}
+  data();
+  // Android: apre l'app se c'è; se manca, scarica l'APK (altrimenti apre il web).
+  // Altri telefoni (iPhone): apre la versione web.
+  function apri(a){
+    var fb=a.apk||a.web;
+    if(ANDROID&&a.pkg){
+      location.href='intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+a.pkg+';'+(fb?'S.browser_fallback_url='+encodeURIComponent(fb)+';':'')+'end';
+      return;
+    }
+    if(a.web){location.href=a.web;return}
+    msg(ANDROID?a.nome+' non è ancora pronta':'Per iPhone '+a.nome+' non ha la versione web');
+  }
+  function disegna(c){
+    c.gruppi.forEach(function(g){
+      var lista=c.apps.filter(function(a){return a.gruppo===g});if(!lista.length)return;
+      var h=document.createElement('h2');h.textContent=g;m.appendChild(h);
+      var gr=document.createElement('div');gr.className='g';
+      lista.forEach(function(a){
+        var b=document.createElement('button');b.className='a';b.type='button';
+        var i=document.createElement('img');i.src=a.icona;i.alt='';
+        var s=document.createElement('span');s.textContent=a.nome;
+        b.appendChild(i);b.appendChild(s);b.addEventListener('click',function(){apri(a)});gr.appendChild(b);
+      });
+      m.appendChild(gr);
+    });
+  }
+  fetch('apps.json').then(function(r){return r.json()}).then(disegna).catch(function(){msg('Non riesco a leggere l’elenco delle app')});
+  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js');
+})();
+</script></body></html>

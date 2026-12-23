@@ -1,0 +1,12 @@
+{
+  "gruppi": ["Lavoro", "Giochi"],
+  "apps": [
+    { "nome": "Tap Reparto",   "gruppo": "Lavoro", "icona": "icone/tap.webp",           "pkg": "",                           "apk": "", "web": "https://massimiliano1965.github.io/OAcucina/" },
+    { "nome": "MedTranslator", "gruppo": "Lavoro", "icona": "icone/medtranslator.webp", "pkg": "it.previtali.medtranslator", "apk": "https://github.com/Massimiliano1965/MedTranslator/releases/download/apk-di-prova/MedTranslator.apk", "web": "https://massimiliano1965.github.io/MedTranslator/" },
+    { "nome": "Doko",          "gruppo": "Lavoro", "icona": "icone/doko.webp",          "pkg": "it.doko.app",                "apk": "https://turnup.trovareparti.workers.dev/api/doko/apk", "web": "" },
+    { "nome": "Menù Mensa",    "gruppo": "Lavoro", "icona": "icone/mensa.webp",         "pkg": "it.menumensa.app",           "apk": "https://github.com/Massimiliano1965/menu-mensa/releases/latest", "web": "" },
+    { "nome": "TurnUp",        "gruppo": "Lavoro", "icona": "icone/turnup.webp",        "pkg": "it.turnup.app",              "apk": "https://turnup.trovareparti.workers.dev/api/apk", "web": "https://turnup.trovareparti.workers.dev/" },
+    { "nome": "Nonna Itala",   "gruppo": "Giochi", "icona": "icone/nonna.webp",         "pkg": "it.nonna.difesabilancio",    "apk": "", "web": "https://massimiliano1965.github.io/nonna-itala/" },
+    { "nome": "Sfida OA",      "gruppo": "Giochi", "icona": "icone/sfidaoa.webp",       "pkg": "it.max.sfidaoa",             "apk": "", "web": "" }
+  ]
+}
