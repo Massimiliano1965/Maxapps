@@ -96,7 +96,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(splash.
   function fascia(n,note){
     var f=document.getElementById('agg');f.innerHTML='';
     var t=document.createElement('div');t.className='t';t.textContent='Nuova versione disponibile · '+n;
-    var s=document.createElement('div');s.className='s';s.textContent=(note||'').split('\n')[0].slice(0,120);
+    var s=document.createElement('div');s.className='s';var nt=(note||'').split('\n')[0].trim().slice(0,110);s.textContent=nt?'Novità: '+nt:'';
     var r=document.createElement('div');r.className='r';
     var a=document.createElement('button');a.type='button';a.textContent='Aggiorna';
     a.addEventListener('click',function(){fuori('https://github.com/'+REPO+'/releases/download/maxapps-'+n+'/MaxApps-'+n+'.apk')});
