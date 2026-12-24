@@ -33,7 +33,7 @@
       "gruppo": "Lavoro",
       "icona": "icone/mensa.webp",
       "pkg": "it.menumensa.app",
-      "apk": "https://github.com/Massimiliano1965/menu-mensa/releases/latest",
+      "apk": "https://turnup.trovareparti.workers.dev/api/mensa/apk",
       "web": ""
     },
     {
@@ -49,7 +49,7 @@
       "gruppo": "Giochi",
       "icona": "icone/nonna.webp",
       "pkg": "it.nonna.difesabilancio",
-      "apk": "https://github.com/Massimiliano1965/bonusfamiglia/releases/download/apk-nonna/nonna.apk",
+      "apk": "https://turnup.trovareparti.workers.dev/api/nonna/apk",
       "web": "https://massimiliano1965.github.io/nonna-itala/"
     },
     {
