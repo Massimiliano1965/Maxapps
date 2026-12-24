@@ -30,11 +30,18 @@ footer{text-align:center;font-size:11px;color:#6d678f;padding:16px 0 4px}
 #cop p{position:absolute;left:0;right:0;bottom:max(env(safe-area-inset-bottom),26px);text-align:center;font-size:12px;color:#6d678f}
 body{background:transparent;position:relative}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(splash.webp) center 100%/100% auto no-repeat;opacity:.5;pointer-events:none}
+#agg{display:none;position:fixed;left:12px;right:12px;top:max(env(safe-area-inset-top),10px);z-index:40;background:#4B3FA8;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+#agg .t{font-size:14px;font-weight:700}#agg .s{font-size:12px;opacity:.85;margin-top:3px}
+#agg .r{display:flex;gap:8px;margin-top:10px}#agg button{border:0;border-radius:10px;background:#fff;color:#241D55;font:700 14px system-ui;padding:9px 16px}#agg button.x{background:rgba(255,255,255,.18);color:#fff}
+#ver{display:none;margin:0 auto 6px;background:none;border:0;color:#a9a2d6;font:600 12px system-ui;padding:6px 10px}
 </style></head><body>
+<script>window.MAXAPPS_BUILD=0;</script>
+<!--CORDOVA-->
 <div id="cop"><img src="splash.webp" alt="MaxApps"><p>Made by Max · trovareparti@gmail.com</p></div>
 <header><h1>MaxApps</h1><div id="data"></div></header>
 <main id="m"></main>
-<footer>Made by Max · trovareparti@gmail.com</footer>
+<div id="agg"></div>
+<footer><button id="ver" type="button"></button>Made by Max · trovareparti@gmail.com</footer>
 <div id="av" role="status"></div>
 <script>
 (function(){
@@ -44,15 +51,28 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(splash.
   function data(){var d=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});document.getElementById('data').textContent=d.charAt(0).toUpperCase()+d.slice(1)}
   data();
   setTimeout(function(){var c=document.getElementById('cop');c.className='via';setTimeout(function(){c.style.display='none'},600)},1500);
-  // Android: apre l'app se c'è; se manca, scarica l'APK (altrimenti apre il web).
-  // Altri telefoni (iPhone): apre la versione web.
+  // App vera (APK): controlla se l'altra app è installata e la apre; se manca, scarica l'APK (o apre il web).
+  // Versione web (iPhone / sito): apre la versione web, se esiste.
+  var NATIVA=window.MAXAPPS_BUILD>0;
+  function fuori(u){try{if(window.cordova&&window.cordova.InAppBrowser)window.cordova.InAppBrowser.open(u,'_system');else window.open(u,'_system')}catch(e){location.href=u}}
+  function manca(a){
+    if(a.apk){msg(a.nome+' non è installata: scarico l’APK');setTimeout(function(){fuori(a.apk)},900);return}
+    if(a.web){fuori(a.web);return}
+    msg(a.nome+' non è ancora disponibile');
+  }
   function apri(a){
-    var fb=a.apk||a.web;
-    if(ANDROID&&a.pkg){
-      location.href='intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+a.pkg+';'+(fb?'S.browser_fallback_url='+encodeURIComponent(fb)+';':'')+'end';
-      return;
+    if(NATIVA){
+      var L=window.plugins&&window.plugins.launcher;
+      if(a.pkg&&L){
+        L.canLaunch({packageName:a.pkg},function(){
+          L.launch({packageName:a.pkg},function(){},function(){msg('Non riesco ad aprire '+a.nome)});
+        },function(){manca(a)});
+        return;
+      }
+      manca(a);return;
     }
     if(a.web){location.href=a.web;return}
+    if(ANDROID&&a.apk){location.href=a.apk;return}
     msg(ANDROID?a.nome+' non è ancora pronta':'Per iPhone '+a.nome+' non ha la versione web');
   }
   function disegna(c){
@@ -69,7 +89,35 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(splash.
       m.appendChild(gr);
     });
   }
+
+  // Avviso di aggiornamento (solo nell'app vera): chiede a GitHub l'ultima versione.
+  var REPO='Massimiliano1965/Maxapps',B=window.MAXAPPS_BUILD||0;
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+  function fascia(n,note){
+    var f=document.getElementById('agg');f.innerHTML='';
+    var t=document.createElement('div');t.className='t';t.textContent='Nuova versione disponibile · '+n;
+    var s=document.createElement('div');s.className='s';s.textContent=(note||'').split('\n')[0].slice(0,120);
+    var r=document.createElement('div');r.className='r';
+    var a=document.createElement('button');a.type='button';a.textContent='Aggiorna';
+    a.addEventListener('click',function(){fuori('https://github.com/'+REPO+'/releases/download/maxapps-'+n+'/MaxApps-'+n+'.apk')});
+    var x=document.createElement('button');x.type='button';x.className='x';x.textContent='✕';x.setAttribute('aria-label','Chiudi');
+    x.addEventListener('click',function(){ls('maxapps_ignora',String(n));f.style.display='none'});
+    r.appendChild(a);r.appendChild(x);f.appendChild(t);if(s.textContent)f.appendChild(s);f.appendChild(r);f.style.display='block';
+  }
+  function controlla(manuale){
+    if(!B)return;
+    fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+      var m=/maxapps-(\d+)/.exec(j&&j.tag_name||'');if(!m)throw 0;var n=+m[1];
+      if(n>B&&(manuale||ls('maxapps_ignora')!==String(n)))fascia(n,j.body);
+      else if(manuale)msg(n>B?'Aggiornamento già segnalato':'Hai già l’ultima versione');
+    }).catch(function(){if(manuale)msg('Non riesco a controllare gli aggiornamenti')});
+  }
+  if(B){
+    var v=document.getElementById('ver');v.textContent='Versione '+B+' · Controlla aggiornamenti';v.style.display='block';
+    v.addEventListener('click',function(){controlla(true)});
+    setTimeout(function(){controlla(false)},2500);
+  }
   fetch('apps.json').then(function(r){return r.json()}).then(disegna).catch(function(){msg('Non riesco a leggere l’elenco delle app')});
-  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js');
+  if(!NATIVA&&'serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js');
 })();
 </script></body></html>

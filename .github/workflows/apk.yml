@@ -1,0 +1,123 @@
+# MaxApps — costruzione automatica dell'APK.
+# Parte da sola a ogni modifica su "main" (o a mano da Actions → Run workflow).
+# Ogni costruzione riuscita diventa una versione nella pagina Releases (tag maxapps-N, file MaxApps-N.apk).
+# Firma: chiave di PROVA fissa (.github/maxapps-debug-keystore.b64, password "android"),
+# uguale per tutte le versioni così si aggiornano una sull'altra.
+name: Costruisci APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'apps.json', 'icone/**', 'splash.webp', 'icona-*.png', 'config.xml', '.github/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cartella www (dai file della radice) e numero di versione
+        run: |
+          mkdir www
+          cp -r index.html apps.json icone splash.webp www/
+          sed -i "s/window.MAXAPPS_BUILD=0;/window.MAXAPPS_BUILD=${{ github.run_number }};/" www/index.html
+          sed -i 's#<!--CORDOVA-->#<script src="cordova.js"></script>#' www/index.html
+          grep -o "window.MAXAPPS_BUILD=[0-9]*" www/index.html
+          sed -i "s/<widget id=\"\([^\"]*\)\" version=\"[^\"]*\"/<widget id=\"\1\" android-versionCode=\"$((100000 + ${{ github.run_number }}))\" version=\"1.0.${{ github.run_number }}\"/" config.xml
+          head -2 config.xml
+
+      - name: Elenco delle app apribili (da apps.json) e icone
+        run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import json, os, re
+          from PIL import Image
+          apps = json.load(open('apps.json'))['apps']
+          pk = sorted({a['pkg'] for a in apps if a.get('pkg')})
+          q = ''.join(f'\n                <package android:name="{p}" />' for p in pk)
+          c = open('config.xml', encoding='utf8').read()
+          c = re.sub(r'<!-- QUERIES:START -->.*?<!-- QUERIES:END -->',
+                     '<!-- QUERIES:START -->' + q + '\n                <!-- QUERIES:END -->', c, flags=re.S)
+          open('config.xml', 'w', encoding='utf8').write(c)
+          print('app apribili:', pk)
+          os.makedirs('res/icon/android', exist_ok=True)
+          os.makedirs('res/screen/android', exist_ok=True)
+          ico = Image.open('icona-maskable-512.png').convert('RGBA')
+          for n, px in [('ldpi', 36), ('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)]:
+              ico.resize((px, px), Image.LANCZOS).save(f'res/icon/android/icon-{n}.png')
+          # splash del telefono: nero e senza logo (il logo lo disegna la pagina)
+          Image.new('RGBA', (288, 288), (0, 0, 0, 0)).save('res/screen/android/splash-icon.png')
+          PY
+
+      - name: Controllo sintassi JavaScript
+        run: |
+          node -e "
+          const s=require('fs').readFileSync('www/index.html','utf8');
+          const parts=[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+          parts.forEach(p=>new Function(p)); console.log('sintassi ok:', parts.length, 'script');"
+
+      - name: Cordova, piattaforma Android e plugin
+        run: |
+          set -o pipefail
+          (
+          set -x
+          npm install -g cordova@latest
+          echo '{"name":"maxapps","version":"1.0.0","private":true}' > package.json
+          cordova platform add android@15.1.0
+          cordova plugin add cordova-plugin-inappbrowser
+          cordova plugin add cordova-plugin-app-launcher@0.4.0
+          ) 2>&1 | tee build.log
+
+      - name: Costruisci APK
+        run: |
+          set -o pipefail
+          for tentativo in 1 2 3; do
+            echo "=== Costruzione, tentativo $tentativo di 3 ===" | tee -a build.log
+            if cordova build android --debug 2>&1 | tee -a build.log; then break; fi
+            if [ "$tentativo" = "3" ]; then exit 1; fi
+            sleep 40
+          done
+
+      - name: Firma SEMPRE con la stessa chiave (e controllo)
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          base64 -d .github/maxapps-debug-keystore.b64 > ma.keystore
+          "$BT/apksigner" sign --ks ma.keystore --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --out MaxApps-${{ github.run_number }}.apk platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          "$BT/apksigner" verify --print-certs MaxApps-${{ github.run_number }}.apk | tee firma.txt
+          grep -qi "SHA-256 digest: 7fcd48f78ac801f48d987b757ea1ad3b3759c0a569bf569e35d972a1d7a118a7" firma.txt
+
+      - name: Se fallisce, salva il registro nel ramo ci-log
+        if: failure()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout --orphan ci-log
+          git rm -rf . >/dev/null 2>&1 || true
+          tail -n 400 build.log > registro-ultimo-errore.txt || echo "nessun registro" > registro-ultimo-errore.txt
+          git add registro-ultimo-errore.txt
+          git commit -qm "Registro errore costruzione ${{ github.run_number }}"
+          git push -f origin ci-log
+
+      - name: Pubblica la versione
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: maxapps-${{ github.run_number }}
+          name: MaxApps ${{ github.run_number }}
+          body: ${{ github.event.head_commit.message || 'Costruita a mano' }}
+          files: MaxApps-${{ github.run_number }}.apk

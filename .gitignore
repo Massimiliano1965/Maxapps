@@ -1,0 +1,9 @@
+platforms/
+plugins/
+node_modules/
+www/
+res/
+package.json
+package-lock.json
+build.log
+*.apk
