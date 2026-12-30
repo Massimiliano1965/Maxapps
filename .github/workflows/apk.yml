@@ -8,7 +8,7 @@ name: Costruisci APK
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'apps.json', 'icone/**', 'splash.webp', 'icona-*.png', 'config.xml', '.github/**']
+    paths: ['index.html', 'apps.json', 'icone/**', 'splash.webp', 'icona-*.png', 'config.xml', 'icona-adattiva/**', '.github/**']
   workflow_dispatch:
 
 permissions:
@@ -58,6 +58,11 @@ jobs:
           ico = Image.open('icona-maskable-512.png').convert('RGBA')
           for n, px in [('ldpi', 36), ('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)]:
               ico.resize((px, px), Image.LANCZOS).save(f'res/icon/android/icon-{n}.png')
+          # icona adattiva (Android 8+): sfondo fino ai bordi e disegno separati, senza la cornice del telefono
+          for nome, sigla in [('sfondo', 'bg'), ('primo-piano', 'fg')]:
+              im = Image.open(f'icona-adattiva/{nome}.png')
+              for n, px in [('mdpi', 108), ('hdpi', 162), ('xhdpi', 216), ('xxhdpi', 324), ('xxxhdpi', 432)]:
+                  im.resize((px, px), Image.LANCZOS).save(f'res/icon/android/{sigla}-{n}.png')
           # splash del telefono: nero e senza logo (il logo lo disegna la pagina)
           Image.new('RGBA', (288, 288), (0, 0, 0, 0)).save('res/screen/android/splash-icon.png')
           PY
